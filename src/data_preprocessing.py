@@ -1,58 +1,70 @@
 import os
 import pandas as pd
-from sklearn.preprocessing import StandardScaler
 import joblib
+from sklearn.preprocessing import StandardScaler
 
-def load_data(path):
+from src.config import MODEL_DIR
+
+
+def load_data(path: str) -> pd.DataFrame:
     return pd.read_csv(path)
 
-def preprocess_data(df):
 
-    # Drop unrelated or identifier columns
-    df.drop('customerID', axis=1, inplace=True)
+def preprocess_data(df: pd.DataFrame):
+    df = df.copy()
+
+    # Drop identifier column if exists
+    if "customerID" in df.columns:
+        df.drop("customerID", axis=1, inplace=True)
 
     # Handle missing values
-    df['TotalCharges'] = pd.to_numeric(df['TotalCharges'], errors='coerce')
-    df['TotalCharges'] = df['TotalCharges'].fillna(df['TotalCharges'].median())
+    df["TotalCharges"] = pd.to_numeric(df["TotalCharges"], errors="coerce")
+    df["TotalCharges"] = df["TotalCharges"].fillna(df["TotalCharges"].median())
 
-
-    # Convert data types
-    binary_cols = ['Partner', 'Dependents', 'PhoneService', 'PaperlessBilling', 'Churn']
+    # Binary mapping
+    binary_cols = ["Partner", "Dependents", "PhoneService", "PaperlessBilling", "Churn"]
     for col in binary_cols:
-        df[col] = df[col].map({'Yes': 1, 'No': 0})
+        if col in df.columns:
+            df[col] = df[col].map({"Yes": 1, "No": 0})
 
-    # Convert categorical variables to numerical
-    df['gender'] = df['gender'].map({'Male': 1, 'Female': 0})
+    # Gender mapping
+    if "gender" in df.columns:
+        df["gender"] = df["gender"].map({"Male": 1, "Female": 0})
 
-    # Convert categorical variables to dummy/indicator variables
-    df = pd.get_dummies(df, columns=[
-        'MultipleLines', 'InternetService', 'OnlineSecurity', 'OnlineBackup',
-        'DeviceProtection', 'TechSupport', 'StreamingTV', 'StreamingMovies',
-        'Contract', 'PaymentMethod'
-    ])
+    # One-hot encode categorical columns
+    categorical_cols = [
+        "MultipleLines",
+        "InternetService",
+        "OnlineSecurity",
+        "OnlineBackup",
+        "DeviceProtection",
+        "TechSupport",
+        "StreamingTV",
+        "StreamingMovies",
+        "Contract",
+        "PaymentMethod",
+    ]
 
-    # Scale numerical features
+    existing_categorical_cols = [col for col in categorical_cols if col in df.columns]
+    df = pd.get_dummies(df, columns=existing_categorical_cols)
+
+    # Scale numerical features only once
+    scaled_columns = ["tenure", "MonthlyCharges", "TotalCharges"]
     scaler = StandardScaler()
-    df[['tenure', 'MonthlyCharges', 'TotalCharges']] = scaler.fit_transform(
-        df[['tenure', 'MonthlyCharges', 'TotalCharges']]
-    )
-
-    scaler = StandardScaler()
-    scaled_columns = ['tenure', 'MonthlyCharges', 'TotalCharges']
     df[scaled_columns] = scaler.fit_transform(df[scaled_columns])
-    
-    joblib.dump(scaler, 'models/scaler.pkl')
-    joblib.dump(df.drop('Churn', axis=1).columns.tolist(), 'models/columns.pkl')
 
-    # Separate features and target variable
-    X = df.drop('Churn', axis=1)
-    y = df['Churn']
-    return X, y
+    # Save scaler and feature columns
+    os.makedirs(MODEL_DIR, exist_ok=True)
+    X = df.drop("Churn", axis=1)
+    y = df["Churn"]
 
-def log_processed_data(df, output_path='data/processed/churn-processed.csv'):
-    # Ensure directory exists
+    joblib.dump(scaler, os.path.join(MODEL_DIR, "scaler.pkl"))
+    joblib.dump(X.columns.tolist(), os.path.join(MODEL_DIR, "columns.pkl"))
+
+    return X, y, df
+
+
+def save_processed_data(df: pd.DataFrame, output_path: str):
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
-
-    # Save to CSV
     df.to_csv(output_path, index=False)
-    print(f"✅ Processed data logged to {output_path}")
+    print(f"Processed data saved to {output_path}")

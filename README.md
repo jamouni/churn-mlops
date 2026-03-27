@@ -5,7 +5,7 @@ This project is an end-to-end machine learning solution for predicting customer 
 
 ---
 
-## 📁 Project Structure
+##  Project Structure
 
 ```bash
 churn-prediction/
@@ -171,10 +171,6 @@ docker run -p 8000:8000 churn-api
 
 ---
 
-## Author
-
-- **Ahmed Rezk**
-- [GitHub](https://github.com/ahmedrezkgabr)
 
 ---
 
